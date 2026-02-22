@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { sendOrderEmail } from '../utils/emailService';
 
 const Checkout = () => {
     const { cart, cartTotal, clearCart } = useCart();
@@ -17,8 +18,13 @@ const Checkout = () => {
     const [orderPlaced, setOrderPlaced] = useState(false);
 
     // Redirect if cart is empty and not ordered
+    useEffect(() => {
+        if (cart.length === 0 && !orderPlaced) {
+            navigate('/cart');
+        }
+    }, [cart, orderPlaced, navigate]);
+
     if (cart.length === 0 && !orderPlaced) {
-        navigate('/cart');
         return null;
     }
 
@@ -44,7 +50,14 @@ const Checkout = () => {
 
             await addDoc(collection(db, 'orders'), orderData);
 
-            // 2. Clear Cart
+            // 2. Send Email Notification (Non-blocking)
+            try {
+                await sendOrderEmail(orderData);
+            } catch (emailError) {
+                console.warn("Order saved but email failed to send:", emailError);
+            }
+
+            // 3. Clear Cart
             await clearCart();
             setOrderPlaced(true);
         } catch (error) {

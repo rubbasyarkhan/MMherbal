@@ -26,9 +26,9 @@ const About = () => {
             </section>
 
             {/* Content Sections */}
-            <section className="container mx-auto px-4 py-16 space-y-24">
+            <section className="container mx-auto px-4 py-12 space-y-16 md:space-y-24">
                 {/* Mission */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-center">
                     <div className="space-y-6">
                         <h2 className="text-3xl font-serif font-bold text-herbal-green">Our Mission</h2>
                         <p className="text-lg text-gray-700 leading-relaxed">
@@ -41,7 +41,7 @@ const About = () => {
                 </div>
 
                 {/* Values */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center md:flex-row-reverse">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-center md:flex-row-reverse">
                     <div className="md:order-2 space-y-6">
                         <h2 className="text-3xl font-serif font-bold text-herbal-green">Our Values</h2>
                         <ul className="space-y-4">

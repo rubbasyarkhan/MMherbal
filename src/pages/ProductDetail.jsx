@@ -23,7 +23,7 @@ const ProductDetail = () => {
     }
 
     return (
-        <div className="container mx-auto px-4 py-12 md:py-24">
+        <div className="container mx-auto px-4 py-8 md:py-16">
             <Link to="/products" className="inline-flex items-center gap-2 text-gray-600 hover:text-herbal-green transition-colors mb-8">
                 <ArrowLeft size={20} /> Back to Collection
             </Link>
@@ -49,8 +49,8 @@ const ProductDetail = () => {
                     className="flex flex-col justify-center space-y-8"
                 >
                     <div>
-                        <span className="text-herbal-light font-bold text-sm tracking-widest uppercase mb-2 block">{product.category}</span>
-                        <h1 className="text-4xl md:text-5xl font-serif font-bold text-herbal-green mb-4">{product.name}</h1>
+                        <span className="text-herbal-light font-bold text-xs md:text-sm tracking-widest uppercase mb-2 block">{product.category}</span>
+                        <h1 className="text-3xl md:text-5xl font-serif font-bold text-herbal-green mb-4">{product.name}</h1>
                         <p className="text-3xl font-medium text-gray-800">₹{product.price}</p>
                     </div>
 

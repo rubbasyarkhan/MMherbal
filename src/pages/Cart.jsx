@@ -8,7 +8,12 @@ const Cart = () => {
     const navigate = useNavigate();
 
     if (loading) {
-        return <div className="min-h-screen flex items-center justify-center">Loading cart...</div>;
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white">
+                <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin"></div>
+                <p className="text-stone-500 font-medium animate-pulse">Syncing your cart...</p>
+            </div>
+        );
     }
 
     if (cart.length === 0) {
@@ -40,18 +45,18 @@ const Cart = () => {
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0 }}
-                                className="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4"
+                                className="bg-white p-4 rounded-xl shadow-sm flex flex-col sm:flex-row items-center gap-4"
                             >
-                                <div className="w-24 h-24 bg-stone-100 rounded-lg overflow-hidden flex-shrink-0">
+                                <div className="w-20 h-20 sm:w-24 sm:h-24 bg-stone-100 rounded-lg overflow-hidden flex-shrink-0">
                                     <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                                 </div>
 
-                                <div className="flex-1">
+                                <div className="flex-1 text-center sm:text-left">
                                     <h3 className="font-semibold text-lg text-stone-800">{item.name}</h3>
                                     <p className="text-green-600 font-medium">₹{item.price}</p>
                                 </div>
 
-                                <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                                     <div className="flex items-center bg-stone-100 rounded-lg">
                                         <button
                                             onClick={() => updateQuantity(item.id, item.quantity - 1)}

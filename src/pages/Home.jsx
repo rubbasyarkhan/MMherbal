@@ -19,7 +19,7 @@ const Home = () => {
                         transition={{ duration: 0.8 }}
                         className="space-y-6"
                     >
-                        <h1 className="text-4xl md:text-5xl lg:text-7xl font-bold leading-tight">
+                        <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-bold leading-tight">
                             Pure Herbal Care for <br />
                             <span className="text-sand-beige italic">Naturally Beautiful</span> <br />
                             Hair & Skin
@@ -87,8 +87,8 @@ const Home = () => {
                                 </li>
                             </ul>
                         </div>
-                        <div className="bg-herbal-green rounded-2xl p-8 text-warm-white flex items-center justify-center h-64 shadow-xl">
-                            <span className="text-xl italic">"Nature holds the key to our aesthetic, intellectual, cognitive and even spiritual satisfaction."</span>
+                        <div className="bg-herbal-green rounded-2xl p-6 md:p-8 text-warm-white flex items-center justify-center min-h-[16rem] shadow-xl">
+                            <span className="text-lg md:text-xl italic text-center">"Nature holds the key to our aesthetic, intellectual, cognitive and even spiritual satisfaction."</span>
                         </div>
                     </div>
                 </div>

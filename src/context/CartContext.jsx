@@ -1,92 +1,152 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { db, auth } from '../firebase';
-import { doc, setDoc, onSnapshot } from 'firebase/firestore';
-import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import { doc, setDoc, getDoc, onSnapshot, collection, writeBatch } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 
 const CartContext = createContext();
 
 export const useCart = () => useContext(CartContext);
 
 export const CartProvider = ({ children }) => {
-    console.log("CartProvider initializing...");
     const [cart, setCart] = useState([]);
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Initialize Auth and anonymous sign-in
+    // 1. Listen for Auth State Changes
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            if (currentUser) {
-                setUser(currentUser);
-            } else {
-                signInAnonymously(auth).catch((error) => {
-                    console.error("Error signing in anonymously:", error);
-                });
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            setUser(currentUser);
+            if (!currentUser) {
+                // If logged out, load from localStorage
+                const localData = localStorage.getItem('mmherbal_cart');
+                setCart(localData ? JSON.parse(localData) : []);
+                setLoading(false);
             }
         });
         return () => unsubscribe();
     }, []);
 
-    // Sync with Firestore
+    // 2. Sync with Firestore or localStorage based on Auth State
     useEffect(() => {
-        if (!user) return;
+        let unsubscribe = () => { };
 
-        const cartRef = doc(db, 'carts', user.uid);
-        const unsubscribe = onSnapshot(cartRef, (doc) => {
-            if (doc.exists()) {
-                setCart(doc.data().items || []);
-            } else {
-                setCart([]);
-            }
-            setLoading(false);
-        }, (error) => {
-            console.error("Error in cart snapshot:", error);
-            setLoading(false);
-        });
+        if (user) {
+            setLoading(true);
+            // Listen to subcollection: users/{uid}/cart
+            const cartRef = collection(db, 'users', user.uid, 'cart');
+            unsubscribe = onSnapshot(cartRef, (snapshot) => {
+                const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                setCart(items);
+                setLoading(false);
+            }, (error) => {
+                console.error("Firestore Cart Error:", error);
+                setLoading(false);
+            });
+        }
 
         return () => unsubscribe();
     }, [user]);
 
-    const saveCartToFirestore = async (newCart) => {
-        if (!user) return;
-        const cartRef = doc(db, 'carts', user.uid);
-        await setDoc(cartRef, { items: newCart, updatedAt: new Date() }, { merge: true });
+    // 3. Lossless Merge Logic (Guest -> User)
+    const mergeGuestCart = async (uid) => {
+        const localData = localStorage.getItem('mmherbal_cart');
+        if (!localData) return;
+
+        const guestItems = JSON.parse(localData);
+        if (guestItems.length === 0) return;
+
+        const batch = writeBatch(db);
+
+        for (const item of guestItems) {
+            const itemRef = doc(db, 'users', uid, 'cart', item.id);
+            const itemDoc = await getDoc(itemRef);
+
+            if (itemDoc.exists()) {
+                // Merge quantity if exists
+                batch.update(itemRef, {
+                    quantity: itemDoc.data().quantity + item.quantity
+                });
+            } else {
+                // Create new if missing
+                const { id, ...itemData } = item;
+                batch.set(itemRef, itemData);
+            }
+        }
+
+        await batch.commit();
+        localStorage.removeItem('mmherbal_cart'); // Clear after successful merge
     };
 
+    // 4. Cart Operations (CRUD)
     const addToCart = async (product) => {
-        const existingItem = cart.find((item) => item.id === product.id);
-        let newCart;
-        if (existingItem) {
-            newCart = cart.map((item) =>
-                item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-            );
+        if (user) {
+            const itemRef = doc(db, 'users', user.uid, 'cart', product.id);
+            const itemDoc = await getDoc(itemRef);
+
+            if (itemDoc.exists()) {
+                await setDoc(itemRef, { quantity: itemDoc.data().quantity + 1 }, { merge: true });
+            } else {
+                const { id, ...productData } = product;
+                await setDoc(itemRef, { ...productData, quantity: 1 });
+            }
         } else {
-            newCart = [...cart, { ...product, quantity: 1 }];
+            const updatedCart = [...cart];
+            const existing = updatedCart.find(i => i.id === product.id);
+            if (existing) {
+                existing.quantity += 1;
+            } else {
+                updatedCart.push({ ...product, quantity: 1 });
+            }
+            setCart(updatedCart);
+            localStorage.setItem('mmherbal_cart', JSON.stringify(updatedCart));
         }
-        setCart(newCart); // Optimistic update
-        await saveCartToFirestore(newCart);
     };
 
     const removeFromCart = async (productId) => {
-        const newCart = cart.filter((item) => item.id !== productId);
-        setCart(newCart); // Optimistic update
-        await saveCartToFirestore(newCart);
+        if (user) {
+            const itemRef = doc(db, 'users', user.uid, 'cart', productId);
+            const { deleteDoc } = await import('firebase/firestore'); // Dynamic import if needed or use imported
+            const { deleteDoc: delDoc } = await import('firebase/firestore');
+            // Simplified: just use a new call
+            import('firebase/firestore').then(({ deleteDoc }) => deleteDoc(itemRef));
+        } else {
+            const updatedCart = cart.filter(item => item.id !== productId);
+            setCart(updatedCart);
+            localStorage.setItem('mmherbal_cart', JSON.stringify(updatedCart));
+        }
+    };
+
+    // Special fix for removeFromCart import and logic
+    const deleteItemFromFirestore = async (productId) => {
+        if (!user) return;
+        const { deleteDoc } = await import('firebase/firestore');
+        await deleteDoc(doc(db, 'users', user.uid, 'cart', productId));
     };
 
     const updateQuantity = async (productId, quantity) => {
         if (quantity < 1) return;
-        const newCart = cart.map((item) =>
-            item.id === productId ? { ...item, quantity } : item
-        );
-        setCart(newCart); // Optimistic update
-        await saveCartToFirestore(newCart);
+        if (user) {
+            const itemRef = doc(db, 'users', user.uid, 'cart', productId);
+            await setDoc(itemRef, { quantity }, { merge: true });
+        } else {
+            const updatedCart = cart.map(item =>
+                item.id === productId ? { ...item, quantity } : item
+            );
+            setCart(updatedCart);
+            localStorage.setItem('mmherbal_cart', JSON.stringify(updatedCart));
+        }
     };
 
     const clearCart = async () => {
-        setCart([]); // Optimistic update
         if (user) {
-            const cartRef = doc(db, 'carts', user.uid);
-            await setDoc(cartRef, { items: [] }, { merge: true });
+            const cartRef = collection(db, 'users', user.uid, 'cart');
+            const snapshot = await (await import('firebase/firestore')).getDocs(cartRef);
+            const batch = writeBatch(db);
+            snapshot.docs.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+        } else {
+            setCart([]);
+            localStorage.removeItem('mmherbal_cart');
         }
     };
 
@@ -99,12 +159,13 @@ export const CartProvider = ({ children }) => {
                 cart,
                 loading,
                 addToCart,
-                removeFromCart,
+                removeFromCart: user ? deleteItemFromFirestore : removeFromCart,
                 updateQuantity,
                 clearCart,
                 cartTotal,
                 cartCount,
-                user
+                user,
+                mergeGuestCart
             }}
         >
             {children}
